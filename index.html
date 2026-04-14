@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Random Posts — Hacker News</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 650px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f6f6ef; /* Hacker News beige */
+    }
+
+    h1 { color: #333; }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: #888;
+      margin-top: -10px;
+      margin-bottom: 20px;
+    }
+
+    button {
+      background: #ff6600; /* Hacker News orange */
+      color: white;
+      border: none;
+      padding: 10px 22px;
+      font-size: 15px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+
+    button:hover    { background: #e05a00; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+
+    /* Post card */
+    .post {
+      background: white;
+      border-radius: 8px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+
+    .post h2 {
+      font-size: 1rem;
+      color: #1a1a1b;
+      margin: 0 0 8px;
+      line-height: 1.4;
+    }
+
+    .post h2 a {
+      color: #1a1a1b;
+      text-decoration: none;
+    }
+
+    .post h2 a:hover { color: #ff6600; }
+
+    .post-meta {
+      font-size: 0.8rem;
+      color: #888;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .post-meta span { display: flex; align-items: center; gap: 4px; }
+
+    #message { color: #888; font-style: italic; }
+
+    /* Loading spinner dots */
+    .dot-flashing {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #ff6600;
+      animation: blink 1s infinite alternate;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📰 Random Posts</h1>
+  <p class="subtitle">Powered by the Hacker News API — real posts, no sign-up needed</p>
+
+  <button id="load-btn" onclick="loadPosts()">Load Random Posts</button>
+
+  <p id="message">Click the button to load real posts!</p>
+  <div id="posts-container"></div>
+  <a color="orange">Powered by Felicien Kibet</a>
+
+  <script>
+    // ── Hacker News API URLs ──────────────────────────────────────
+    const TOP_STORIES_URL = "https://hacker-news.firebaseio.com/v0/topstories.json";
+
+    function getStoryURL(id) {
+      return `https://hacker-news.firebaseio.com/v0/item/${id}.json`;
+    }
+
+    // ── Step 1: Fetch all top story IDs ──────────────────────────
+    async function fetchStoryIds() {
+      const response = await fetch(TOP_STORIES_URL);
+      const ids = await response.json(); // array of story IDs
+      return ids;
+    }
+
+    // ── Step 2: Pick random IDs ───────────────────────────────────
+    function getRandomIds(ids, count) {
+      const shuffled = ids.sort(() => Math.random() - 0.5);
+      return shuffled.slice(0, count);
+    }
+
+    // ── Step 3: Fetch a single story by ID ───────────────────────
+    async function fetchStory(id) {
+      const response = await fetch(getStoryURL(id));
+      return response.json();
+    }
+
+    // ── Step 4: Display stories on the page ──────────────────────
+    function displayPosts(stories) {
+      const container = document.getElementById("posts-container");
+      container.innerHTML = ""; // clear old posts
+
+      stories.forEach((story, index) => {
+        // Link goes to the story URL, or Hacker News comments if no URL
+        const link = story.url || `https://news.ycombinator.com/item?id=${story.id}`;
+
+        const div = document.createElement("div");
+        div.className = "post";
+
+        div.innerHTML = `
+          <h2><a href="${link}" target="_blank">${index + 1}. ${story.title}</a></h2>
+          <div class="post-meta">
+            <span>👤 ${story.by}</span>
+            <span>👍 ${story.score} points</span>
+            <span>💬 ${story.descendants || 0} comments</span>
+          </div>
+        `;
+
+        container.appendChild(div);
+      });
+    }
+
+    // ── Main function — runs on button click ─────────────────────
+    async function loadPosts() {
+      const btn     = document.getElementById("load-btn");
+      const message = document.getElementById("message");
+
+      btn.disabled    = true;
+      btn.textContent = "Loading...";
+      message.textContent = "Fetching real posts from Hacker News...";
+
+      try {
+        // Step 1: Get all story IDs (returns ~500)
+        const allIds = await fetchStoryIds();
+
+        // Step 2: Pick 5 random IDs
+        const randomIds = getRandomIds(allIds, 5);
+
+        // Step 3: Fetch all 5 stories at the same time
+        const stories = await Promise.all(randomIds.map(id => fetchStory(id)));
+
+        // Step 4: Show them on the page
+        displayPosts(stories);
+        message.textContent = "Showing 5 random posts — click again for more!";
+
+      } catch (error) {
+        message.textContent = "Something went wrong. Please try again.";
+        console.log("Error:", error.message);
+      }
+
+      btn.disabled    = false;
+      btn.textContent = "Load Random Posts";
+    }
+  </script>
+
+</body>
+</html>
